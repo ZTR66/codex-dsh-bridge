@@ -54,6 +54,10 @@
 
 修复桥新建 DSH 根 Agent 后显示派生 `custom` 权限、写文件受沙箱限制的问题。DSH 内置预设只有 `workspace-write`（sandbox workspace-write + approval ask）和 `danger-full-access`（sandbox danger-full-access + approval never）；`custom` 是会话实际 `(sandbox, approval)` 组合不匹配任何预设时的派生显示值。0.1.0 的桥只调用 `approval.setPolicy(agent, 'never')`，与默认只读/工作区沙箱组合后变成 `custom`。0.1.1 改用 DSH 官方权限 API `permissionPresets.apply(session, 'danger-full-access', setApproval)`（与 `/permission danger-full-access` 同路径），同时设置沙箱与审批策略；只在新建桥根会话时应用，恢复/既有会话不改写历史权限。插件测试新增断言：新建根应用 `danger-full-access` 预设，恢复路径不调用预设/审批改写。回归：`tests/plugin.test.mjs` 18/18 通过。
 
+## 0.1.2 Agent 预设挂载修复（2026-12-30）
+
+修复 Codex 新建的 DSH 桥根 Agent 看不到 `subagent`、`send_message`、`wait_agent`（及 `list_agents`）的问题。DSH Web/Desktop 在 `dsh-web-app/cordis.patch.yml` 中禁用了基础层的 `tool-subagent-control`、`tool-subagent`、`tool-subagent-fork`，改为由每个会话挂载的 Agent 预设（standard/ptc/cordis）提供这些工具；DSH 自己的会话控制器创建会话时会调用 `agentPresets.mount(agentCtx, resolvedId)`，而桥此前直接 `ctx.agents.create(...)` 没有挂载任何预设，会话投影显示 `agentPreset: null`。0.1.2 在创建桥根时解析部署默认 Agent 预设（`agentPresets.defaultId`，缺省回退 `standard`）并写入 `meta.agentPreset` 且在 `setup` 中 `await agentPresets.mount(agentCtx, presetId)`；恢复已有桥根时同样在 `agents.resume` 的 `setup` 中按会话记录的 `header.agentPreset` 重挂预设（无记录的旧会话回退默认预设），使预设层工具在恢复后可见。无 `agentPresets` 服务的旧 DSH 构建行为不变。回归：`tests/plugin.test.mjs` 19/19 通过（新增恢复重挂记录预设、旧会话回退默认预设、无服务不报错三个分支），全量 `npm test` 58 项：56 通过、2 跳过、0 失败。
+
 本轮修复的两处真实缺陷（由测试发现并修复）：
 
 - `runLocalConfigure` 原先带 `--skip-start`，不会启动协调器；已移除并通过健康检查 PID 校验。

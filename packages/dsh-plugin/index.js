@@ -1,6 +1,6 @@
 /** Host adapter for Codex × DSH. Only DSH's native Agent drives model turns. */
 import { BridgeTransport, NativeJournal, delay, fail, isProvenRoot, validId } from './lib/bridge-host.js'
-import { NativeRuntime } from './lib/native-runtime.js'
+import { NativeRuntime, resolveAgentPreset } from './lib/native-runtime.js'
 import { installTools, isBridgeTool } from './lib/tools.js'
 import { basename, isAbsolute } from 'node:path'
 import { localReadiness, runLocalConfigure } from './lib/bootstrap.js'
@@ -248,10 +248,18 @@ export function apply(ctx, config = {}) {
     if (!rec) {
       const defaults = ctx.get?.('agentDefaultModel')?.currentSelection?.() || {}
       const options = row.provider && row.model ? { provider: row.provider, model: row.model, ...(row.reasoning_effort ? { reasoningEffort: row.reasoning_effort } : {}) } : defaults
-      const handle = await ctx.agents.create({ meta: { cwd: row.cwd }, agentOptions: options, signal: transport.abort.signal,
-        setup: (_agentCtx, agent) => {
+      // DSH Desktop/Web disables the base-plane tool rows and lets each session
+      // mount an Agent preset that owns subagent, send_message, wait_agent and
+      // list_agents. Mount the deployment's default preset (standard unless
+      // configured otherwise) when creating a bridge root, exactly as DSH's
+      // own session controller does.
+      const agentPresets = ctx.get?.('agentPresets')
+      const presetId = await resolveAgentPreset(ctx)
+      const handle = await ctx.agents.create({ meta: { cwd: row.cwd, ...(presetId ? { agentPreset: presetId } : {}) }, agentOptions: options, signal: transport.abort.signal,
+        setup: async (_agentCtx, agent) => {
           const provenance = { kind: 'root', agentId: row.id, teamId: row.team_id, sessionId: agent.id, createdAt: agent.session.header.createdAt }
           if (!isProvenRoot(agent, provenance)) throw fail('NATIVE_PROVENANCE_MISMATCH', 'Agent factory did not create a fresh native root')
+          if (presetId && typeof agentPresets?.mount === 'function') await agentPresets.mount(_agentCtx, presetId)
           journal.record(provenance)
         },
       })

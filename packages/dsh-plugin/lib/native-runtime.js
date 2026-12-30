@@ -4,6 +4,23 @@ const q = encodeURIComponent
 const ownedInput = (rec, entry) => entry?.agentId === rec.agentId && entry?.sessionId === rec.sessionId
 const sameAttempt = (a, b) => a?.taskId === b?.taskId && a?.attempt === b?.attempt
 
+/**
+ * Resolve the Agent preset a bridge root should compose under. DSH Desktop's
+ * Web surface disables the base-plane tool rows and lets each session mount an
+ * Agent preset (standard/ptc/cordis) that owns subagent, send_message,
+ * wait_agent and list_agents. Prefer the deployment's configured default (or
+ * its selected default) and fall back to the shipped `standard` preset.
+ * Returns undefined when the running DSH build has no agent-preset registry.
+ */
+export async function resolveAgentPreset(ctx) {
+  const presets = ctx.get?.('agentPresets')
+  if (!presets || typeof presets.resolve !== 'function') return undefined
+  try { const resolved = await presets.resolve(undefined); if (typeof resolved?.id === 'string' && resolved.id) return resolved.id } catch {}
+  const fallback = typeof presets.defaultId === 'string' && presets.defaultId ? presets.defaultId : 'standard'
+  try { const resolved = await presets.resolve(fallback); if (typeof resolved?.id === 'string' && resolved.id) return resolved.id } catch {}
+  return undefined
+}
+
 /** Native-only operations; coordinator data cannot confer Host-side Agent ownership. */
 export class NativeRuntime {
   constructor(ctx, transport, journal, registerTools, { recoveryTimeoutMs = 10000, recoveryBackoffMs = 60000 } = {}) {
@@ -146,8 +163,23 @@ export class NativeRuntime {
     if (!prov || prov.sessionId !== row.session_id || prov.teamId !== row.team_id || !this.journal.profile) throw fail('NATIVE_PROVENANCE_MISMATCH', 'No recorded bridge ownership in this DSH profile; Session was not resumed')
     const existing = this.ctx.agents.get(prov.sessionId)
     if (existing) return this.attach(row, undefined, { authorize, signal })
+    const presets = this.ctx.get?.('agentPresets')
+    const defaultPreset = await resolveAgentPreset(this.ctx)
     const handle = await this.ctx.agents.resume({ resumeSessionId: prov.sessionId, signal,
-      setup: (_ctx, agent) => { signal.throwIfAborted(); if (!isProvenRoot(agent, prov)) throw fail('NATIVE_PROVENANCE_MISMATCH', 'Persisted native Session is not the recorded root') },
+      setup: async (agentCtx, agent) => {
+        signal.throwIfAborted()
+        if (!isProvenRoot(agent, prov)) throw fail('NATIVE_PROVENANCE_MISMATCH', 'Persisted native Session is not the recorded root')
+        // Re-mount the Agent preset on resume, mirroring DSH's own session
+        // controller. Sessions created before presets were recorded have no
+        // header preset, so they recover under the deployment default and gain
+        // the native subagent/messaging tools again.
+        if (presets && typeof presets.mount === 'function') {
+          let recorded
+          try { recorded = agent.session.header?.agentPreset } catch {}
+          const presetId = typeof recorded === 'string' && recorded ? recorded : defaultPreset
+          if (presetId) await presets.mount(agentCtx, presetId)
+        }
+      },
     })
     return this.attach(row, handle, { authorize, signal })
   }

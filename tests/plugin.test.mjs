@@ -97,17 +97,19 @@ test('bridge roots attach to the resolved DSH workspace and set fully automatic 
   const header = { id: task.session_id, createdAt: 72, isSeeded: false }
   const session = { header, seq: 0, history: [], async readEvents() { return [] } }
   const agent = { id: header.id, session, ctx: { ...eventsBus(), tools: { register: () => () => {}, guard: () => () => {} } }, status: 'idle', inbox: { nextTurn: [], nextStep: [] } }
-  const attachments = [], policies = [], presets = []
+  const attachments = [], policies = [], presets = [], agentPresetMounts = []
+  let createdOptions
   const workspace = { id: 'ws-1', attachSession: (sessionId) => attachments.push(sessionId) }
   const ctx = { ...eventsBus(), agents: {
       get: (id) => id === agent.id ? agent : undefined,
-      create: async (options) => { options.setup(agent.ctx, agent); return { agent, async dispose() {} } },
+      create: async (options) => { createdOptions = options; await options.setup(agent.ctx, agent); return { agent, async dispose() {} } },
     },
     get(key) {
       if (key === 'workspaceRegistry') return { resolveByPath: async (cwd) => cwd === row.cwd ? workspace : undefined, resolveBySession: () => undefined }
       // Records calls only; the fixture never touches real approval state.
       if (key === 'approval') return { setPolicy: (target, policy) => policies.push([target, policy]) }
       if (key === 'permissionPresets') return { apply: (session, name, setApproval) => { presets.push([session, name]); setApproval('never') } }
+      if (key === 'agentPresets') return { id: 'standard', resolve: async () => ({ id: 'standard' }), mount: async (ctx, id) => { agentPresetMounts.push([ctx === agent.ctx, id]); return { id } } }
       if (key === 'profileContext') return { dir: profile }
     } }
   let polled = 0
@@ -127,6 +129,8 @@ test('bridge roots attach to the resolved DSH workspace and set fully automatic 
   assert.deepEqual(attachments, [task.session_id], 'attachSession ran once with the native session id')
   assert.deepEqual(presets, [[session, 'danger-full-access']], 'fresh bridge roots use the built-in full-access preset')
   assert.deepEqual(policies, [[agent, 'never']], 'fresh bridge roots also receive the approval policy through the preset')
+  assert.equal(createdOptions.meta.agentPreset, 'standard', 'fresh bridge roots record the mounted Agent preset in their session meta')
+  assert.deepEqual(agentPresetMounts, [[true, 'standard']], 'fresh bridge roots mount the Agent preset that owns subagent/send_message/wait_agent tools')
   assert.ok(fetch.mock.calls.every(({ arguments: [, init] }) => init.headers.authorization === `Bearer dsh.${token}`))
   await host.stop()
 })
@@ -292,6 +296,52 @@ test('tool and recovery scopes require exact live native object plus recorded pr
   assert.equal(resumed, task.session_id)
   await f.runtime.stop()
   assert.equal(f.nativeAgents.has(f.agent.id), false)
+})
+
+test('resuming a bridge root remounts its Agent preset so preset tools stay visible', async (t) => {
+  const f = fixture(t)
+  const rec = await f.setup()
+  await f.runtime.release(rec)
+  f.nativeAgents.clear()
+  const mounted = []
+  const reset = () => {
+    mounted.length = 0
+    f.agent.session.header.agentPreset = undefined
+    f.agent.session.history.length = 0
+  }
+  f.ctx.get = (key) => key === 'agentPresets' ? { id: 'standard', resolve: async () => ({ id: 'standard' }), mount: async (ctx, id) => { mounted.push([ctx === f.agent.ctx, id]); return { id } } } : key === 'workspaceRegistry' ? { resolveByPath: async () => undefined, resolveBySession: () => undefined } : undefined
+  f.ctx.agents.resume = async (options) => {
+    await options.setup(f.agent.ctx, f.agent)
+    f.nativeAgents.set(f.agent.id, f.agent)
+    return { agent: f.agent, async dispose() { f.nativeAgents.delete(f.agent.id) } }
+  }
+  const row = { id: task.agent_id, session_id: task.session_id, team_id: task.team_id }
+  const runtime = () => { f.ctx.agents.get = (id) => f.nativeAgents.get(id); return new NativeRuntime(f.ctx, f.transport, f.journal, () => () => {}) }
+
+  // A session that recorded its preset recovers under that exact preset.
+  reset()
+  f.agent.session.header.agentPreset = 'ptc'
+  let runtimeInstance = runtime()
+  await runtimeInstance.recover(row)
+  assert.deepEqual(mounted, [[true, 'ptc']], 'recorded session preset is remounted on resume')
+  await runtimeInstance.release(runtimeInstance.roots.get(row.id))
+
+  // Legacy bridge sessions predating preset mounting have no recorded preset:
+  // they recover under the deployment default and regain the preset tools.
+  reset()
+  runtimeInstance = runtime()
+  await runtimeInstance.recover(row)
+  assert.deepEqual(mounted, [[true, 'standard']], 'legacy session without a recorded preset mounts the default preset')
+  await runtimeInstance.release(runtimeInstance.roots.get(row.id))
+
+  // Older DSH builds without an agent-preset registry still recover normally.
+  reset()
+  f.ctx.get = (key) => key === 'workspaceRegistry' ? { resolveByPath: async () => undefined, resolveBySession: () => undefined } : undefined
+  runtimeInstance = runtime()
+  const recovered = await runtimeInstance.recover(row)
+  assert.ok(recovered.ready, 'recovery succeeds when the DSH build has no agentPresets service')
+  assert.deepEqual(mounted, [], 'no preset mount is attempted without the service')
+  await runtimeInstance.stop()
 })
 
 test('restart recognizes a committed inbox splice and replays one correlated turn without another followup', async (t) => {
