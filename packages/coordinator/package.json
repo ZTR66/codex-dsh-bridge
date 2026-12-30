@@ -1,0 +1,9 @@
+{
+  "name": "@codex-dsh-bridge/coordinator",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/cli.js",
+  "bin": {"codex-dsh-bridge": "./dist/cli.js"},
+  "scripts": {"build": "tsc -p tsconfig.json"},
+  "dependencies": {"@codex-dsh-bridge/shared": "0.1.0", "yaml": "^2.8.0"}
+}

@@ -1,0 +1,65 @@
+{
+  "name": "@ztr66/codex-dsh-bridge",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Codex × DeepSeek Harness collaboration bridge: DSH plugin with bundled coordinator, MCP server and one-click local setup (Windows MVP).",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "codex",
+    "mcp",
+    "multi-agent"
+  ],
+  "author": "ZTR66",
+  "license": "MIT",
+  "homepage": "https://github.com/ZTR66/codex-dsh-bridge#readme",
+  "bugs": {
+    "url": "https://github.com/ZTR66/codex-dsh-bridge/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ZTR66/codex-dsh-bridge.git"
+  },
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib/*.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "README.md",
+    "LICENSE",
+    "icon.svg",
+    "runtime/**"
+  ],
+  "scripts": {
+    "prepack": "node ../../scripts/prepare-plugin-runtime.mjs"
+  },
+  "engines": {
+    "node": ">=24",
+    "dsh": "^0.4.0-rc.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
+  }
+}

@@ -1,0 +1,5 @@
+- insert:
+    - id: codex-dsh-bridge
+      name: '@ztr66/codex-dsh-bridge'
+      config:
+        dashboard: true

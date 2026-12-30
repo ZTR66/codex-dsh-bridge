@@ -1,0 +1,14 @@
+{
+  "dataDir": "C:/Users/your-name/AppData/Local/codex-dsh-bridge",
+  "coordinatorUrl": "http://127.0.0.1:17891",
+  "dashboard": true,
+  "limits": {
+    "max_concurrent_tasks": 4,
+    "max_subagents": 8,
+    "max_task_ms": 1800000,
+    "max_agent_ms": 3600000,
+    "max_wakes": 6,
+    "max_wakes_per_hour": 12,
+    "max_messages_per_hour": 120
+  }
+}

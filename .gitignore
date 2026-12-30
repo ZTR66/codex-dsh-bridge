@@ -1,0 +1,42 @@
+# Dependencies and build output
+node_modules/
+packages/*/node_modules/
+packages/dsh-plugin/runtime/
+*.tsbuildinfo
+
+# Runtime state, credentials and local install artifacts
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite-journal
+*.db
+*.log
+*.tgz
+*.tgz.tmp
+.env
+.env.*
+codex-binding-key
+dsh-host-key
+codex-dsh-bridge-install.json
+codex-dsh-bridge-install.*.json
+endpoint.json
+dsh-credential.json
+native-host-journal.jsonl
+coordinator.log
+coordinator.err.log
+bundle-stage/
+bridge.sqlite*
+.codex/
+.dsh/
+backup-*/
+skill-update-backup/
+*.bak
+*.bak-*
+*.orig
+
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
