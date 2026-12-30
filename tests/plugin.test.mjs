@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
@@ -642,4 +642,62 @@ test('ready recovery handles have a persistent bounded status and do not duplica
   assert.equal(f.runtime.recoverySummary()[0].state,'ready')
   await f.runtime.release(rec)
   assert.deepEqual(f.runtime.recoverySummary(), [])
+})
+
+test('the collaboration panel heading carries a Star on GitHub link that opens externally and stays theme-native', () => {
+  // The client bundle is plain browser JavaScript loaded through DSH's module
+  // loader; exercise its factory with a stub React that records the tree.
+  const source = readFileSync(new URL('../packages/dsh-plugin/client.js', import.meta.url), 'utf8')
+  const React = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    Fragment: 'fragment',
+    useState: (initial) => [initial, () => {}],
+    useCallback: (fn) => fn,
+    useEffect: () => {},
+    useRef: (v) => ({ current: v }),
+    useSyncExternalStore: (_sub, _getSnapshot, getServerSnapshot) => getServerSnapshot ? getServerSnapshot() : { active: 'zh-CN' },
+  }
+  let definition
+  const window = { __ModuleLoader__: { load(def) { definition = def } } }
+  new Function('window', source)(window)
+  assert.equal(definition.id, '@ztr66/codex-dsh-bridge')
+  const module = definition.factory((name) => { assert.equal(name, 'react'); return React })
+
+  // Register into stub slots and capture the main panel component.
+  let Page
+  const ctx = {
+    locale: { subscribe: () => () => {}, getSnapshot: () => ({ active: 'zh-CN' }) },
+    slots: {
+      inject: (_name, fn) => fn(),
+      register: (spec, component) => {
+        if (spec.name === 'sidebar.panellist') assert.equal(spec.label().toString(), 'Codex 协作管理')
+        if (spec.name === 'main') Page = component
+        return () => {}
+      },
+    },
+  }
+  module.apply(ctx)
+  assert.equal(typeof Page, 'function')
+  const tree = Page()
+  // Run the board render once so the heading and its Star link are built.
+  const placeholder = tree.type({ ctx })
+  assert.ok(placeholder && placeholder.props && placeholder.props.className === 'cdb-panel')
+  const css = source.match(/const css = `([\s\S]*?)`;/)[1]
+  assert.match(css, /\.cdb-star\{[^}]*text-decoration:none[^}]*\}/)
+  assert.match(css, /\.cdb-star svg\{[^}]*width:16px;height:16px[^}]*\}/)
+  assert.doesNotMatch(css, /https?:\/\//, 'styles never load remote assets')
+  // While loading, the placeholder panel children still include the heading;
+  // verify the rendered anchor carries the external-link contract.
+  const rendered = JSON.stringify(placeholder, (key, value) => typeof value === 'function' ? '[fn]' : value)
+  assert.match(rendered, /cdb-btn cdb-star/)
+  const link = source.match(/h\('a', \{ className: 'cdb-btn cdb-star'[\s\S]*?Star on GitHub'\)\)/)[0]
+  assert.match(link, /href: repoUrl/)
+  assert.match(link, /target: '_blank'/)
+  assert.match(link, /rel: 'noopener noreferrer'/)
+  assert.match(source, /const repoUrl = 'https:\/\/github\.com\/ZTR66\/codex-dsh-bridge'/)
+  assert.match(link, /'aria-label': tr\(/)
+  assert.match(link, /title: tr\(/)
+  assert.match(link, /'aria-hidden': true/)
+  assert.match(link, /Star 仓库/)
+  assert.match(link, /Star on GitHub/)
 })

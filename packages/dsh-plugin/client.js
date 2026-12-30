@@ -18,6 +18,8 @@
         .cdb-btn,.cdb-team select{max-width:100%;min-height:36px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:inherit;border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
         .cdb-team select{flex:1;min-width:0;text-overflow:ellipsis}
         .cdb-btn:hover,.cdb-tab:hover{background:var(--dsw-alias-bg-layer-2)}
+        .cdb-star{display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap}
+        .cdb-star svg{width:16px;height:16px;flex:none}
         .cdb-btn:disabled{cursor:wait;color:var(--dsw-alias-label-secondary)}
         .cdb-panel :focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
         .cdb-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
@@ -126,12 +128,20 @@
           try { await ctx.uiWorkspace.openSession(sessionId); }
           catch { setSessionError(true); }
         }
+        const repoUrl = 'https://github.com/ZTR66/codex-dsh-bridge';
         const heading = h('div', { className: 'cdb-head' },
           h('div', null, h('h1', { className: 'cdb-title' }, tr('协作管理','Collaboration')),
             h('p', { className: 'cdb-sub' }, tr('Codex × DSH · 只读 · 每 4 秒同步','Codex × DSH · Read only · Refreshes every 4s'),
               updated && ' · ' + tr('上次同步 ','Last updated ') + updated.toLocaleTimeString(locale.active))),
-          h('button', { className: 'cdb-btn', type: 'button', disabled: loading, onClick: () => load() },
-            loading ? tr('同步中…','Syncing…') : error ? tr('重试','Retry') : tr('刷新','Refresh')));
+          h('div', { className: 'cdb-actions', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 } },
+            h('a', { className: 'cdb-btn cdb-star', href: repoUrl, target: '_blank', rel: 'noopener noreferrer',
+              'aria-label': tr('在 GitHub 上 Star 此仓库（新窗口打开）','Star this repository on GitHub (opens in a new window)'),
+              title: tr('在 GitHub 上 Star 此仓库','Star this repository on GitHub') },
+              h('svg', { viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true, focusable: 'false' },
+                h('path', { d: 'M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9L12 2.5z' })),
+              tr('Star 仓库','Star on GitHub')),
+            h('button', { className: 'cdb-btn', type: 'button', disabled: loading, onClick: () => load() },
+              loading ? tr('同步中…','Syncing…') : error ? tr('重试','Retry') : tr('刷新','Refresh'))));
         const setupChecks = setup ? setup.checks || {} : {};
         const missingChecks = [
           ['coordinatorEndpoint', '协调器端点', 'coordinator endpoint'],

@@ -64,6 +64,9 @@
 - 安装清单归属判定原先只比对插件包内路径，未识别解包到数据目录同级的 `runtime/app`，会把插件自己完成的安装误判为外部安装；现同时接受两种项目路径。
 - `localReadiness` 在未显式传 `env` 时会丢掉 `LOCALAPPDATA` 并拼出相对路径；现未传 `env` 时回退到 `process.env`，并加测试。
 
+## 0.1.3 协作面板 GitHub Star 按钮（2026-12-30）
+
+在协作面板标题区（`cdb-head`）新增 `Star 仓库` / `Star on GitHub` 外链按钮，点击跳转到公开仓库 `https://github.com/ZTR66/codex-dsh-bridge` 以便直接点 Star。按钮使用普通 `<a target="_blank" rel="noopener noreferrer">`：DSH Desktop 主窗口的 `setWindowOpenHandler` 会把 `http/https` 新窗口请求交给系统浏览器打开，浏览器端则新开标签页；带 `aria-label`/`title` 与 `aria-hidden` 的内联 SVG 星标，样式沿用 DSH 主题变量，窄屏（≤620px）时按钮区自动换行并保证 42px 触控高度。仅调用 `client.js` 的模块工厂做了结构测试（`tests/plugin.test.mjs` 20/20 通过），真实 DSH 桌面窗口的视觉与点击行为因界面自动化授权不可用未能实测，只验证了安装后的客户端产物包含该按钮。
 ## 后续复验命令
 
 在没有改动正式用户数据的前提下，设置独立 `DSH_HOME`、`CODEX_HOME`、`CODEX_DSH_BRIDGE_DATA` 后运行测试 profile。提供一个可用的真实模型路由并给测试账号足够额度，再运行三 Agent 协作案例。最终报告必须把模型成功完成、独立验收和原生子代理权限阻断分别记录。
