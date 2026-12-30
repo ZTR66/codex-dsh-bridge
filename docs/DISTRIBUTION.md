@@ -85,7 +85,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
    - **Desktop（默认）**：只在数据目录暂存 tarball，**不直接改桌面 profile**。输出一行提示，需要用户在 DSH 桌面 **Plugins > Add plugin** 手动安装：
      ```
      [bridge] Desktop not modified. In DSH Plugins > Add plugin, install this local bundle through the running manager:
-       C:\Users\<user>\AppData\Local\codex-dsh-bridge\bundle-stage\package-XXXX\codex-dsh-bridge-0.1.0.tgz
+       C:\Users\<user>\AppData\Local\codex-dsh-bridge\bundle-stage\package-XXXX\codex-dsh-bridge-0.1.1.tgz
      ```
 
 ### 桌面插件手动安装（唯一需要 UI 操作的步骤）
@@ -140,7 +140,7 @@ Invoke-RestMethod http://127.0.0.1:29852/codex-dsh-bridge/ui/setup
 
 ## 版本与升级
 
-- 版本号在 `packages/dsh-plugin/package.json` 的 `version` 字段（当前 `0.1.0`）。
+- 版本号在 `packages/dsh-plugin/package.json` 的 `version` 字段（当前 `0.1.1`）。
 - 插件包内置运行时载荷由 `npm pack` 前的 `prepack`（`scripts/prepare-plugin-runtime.mjs`）刷新；发布/安装前请确认归档包含 `package/lib/bootstrap.js` 与 `package/runtime/stamp.json`。
 - 重新打包：`npm pack ./packages/dsh-plugin --pack-destination <目录>`（发布前 `npm publish ./packages/dsh-plugin --access public --registry https://registry.npmjs.org/`）。
 - 升级到新版本：重跑 `install.ps1`（相同版本会替换暂存包并在桌面 UI 重新安装；不同版本走原生管理器 remove + install）。

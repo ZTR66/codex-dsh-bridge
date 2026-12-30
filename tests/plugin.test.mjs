@@ -97,7 +97,7 @@ test('bridge roots attach to the resolved DSH workspace and set fully automatic 
   const header = { id: task.session_id, createdAt: 72, isSeeded: false }
   const session = { header, seq: 0, history: [], async readEvents() { return [] } }
   const agent = { id: header.id, session, ctx: { ...eventsBus(), tools: { register: () => () => {}, guard: () => () => {} } }, status: 'idle', inbox: { nextTurn: [], nextStep: [] } }
-  const attachments = [], policies = []
+  const attachments = [], policies = [], presets = []
   const workspace = { id: 'ws-1', attachSession: (sessionId) => attachments.push(sessionId) }
   const ctx = { ...eventsBus(), agents: {
       get: (id) => id === agent.id ? agent : undefined,
@@ -107,6 +107,7 @@ test('bridge roots attach to the resolved DSH workspace and set fully automatic 
       if (key === 'workspaceRegistry') return { resolveByPath: async (cwd) => cwd === row.cwd ? workspace : undefined, resolveBySession: () => undefined }
       // Records calls only; the fixture never touches real approval state.
       if (key === 'approval') return { setPolicy: (target, policy) => policies.push([target, policy]) }
+      if (key === 'permissionPresets') return { apply: (session, name, setApproval) => { presets.push([session, name]); setApproval('never') } }
       if (key === 'profileContext') return { dir: profile }
     } }
   let polled = 0
@@ -124,7 +125,8 @@ test('bridge roots attach to the resolved DSH workspace and set fully automatic 
   const receipt = await Promise.race([created.promise, pause(3000).then(() => null)])
   assert.ok(receipt?.ok, 'agent.create completed through the fresh create() path')
   assert.deepEqual(attachments, [task.session_id], 'attachSession ran once with the native session id')
-  assert.deepEqual(policies, [[agent, 'never']], 'fresh bridge roots run fully automatic')
+  assert.deepEqual(presets, [[session, 'danger-full-access']], 'fresh bridge roots use the built-in full-access preset')
+  assert.deepEqual(policies, [[agent, 'never']], 'fresh bridge roots also receive the approval policy through the preset')
   assert.ok(fetch.mock.calls.every(({ arguments: [, init] }) => init.headers.authorization === `Bearer dsh.${token}`))
   await host.stop()
 })
@@ -138,13 +140,15 @@ test('a recovered root without workspace accounting is attached best-effort', as
     },
     resolveBySession: () => behavior === 'accounted' ? { id: 'ws-1' } : undefined,
   })
-  const warnings = [], attached = [], policies = []
+  const warnings = [], attached = [], policies = [], presets = []
   const approval = { setPolicy: (agent, policy) => policies.push([agent, policy]) }
-  const f = fixture(t, { logger: { warn: (s) => warnings.push(s) }, get: (key) => key === 'workspaceRegistry' ? makeRegistry() : key === 'approval' ? approval : undefined })
+  const permissionPresets = { apply: (session, name, setApproval) => { presets.push([session, name]); setApproval('never') } }
+  const f = fixture(t, { logger: { warn: (s) => warnings.push(s) }, get: (key) => key === 'workspaceRegistry' ? makeRegistry() : key === 'approval' ? approval : key === 'permissionPresets' ? permissionPresets : undefined })
   await f.runtime.release(await f.setup())
   const rec = await f.runtime.recover({ ...row })
   assert.deepEqual(attached, [task.session_id], 'attachSession ran once with the recovered session id')
   assert.deepEqual(policies, [], 'recovery never rewrites the approval policy')
+  assert.deepEqual(presets, [], 'recovery never rewrites the permission preset')
   assert.deepEqual(warnings, [])
   await f.runtime.release(rec)
 

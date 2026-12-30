@@ -1,12 +1,12 @@
 {
   "name": "@codex-dsh-bridge/mcp-server",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "main": "./dist/index.js",
   "bin": {"codex-dsh-mcp": "./dist/index.js"},
   "scripts": {"build": "tsc -p tsconfig.json"},
   "dependencies": {
-    "@codex-dsh-bridge/shared": "0.1.0",
+    "@codex-dsh-bridge/shared": "0.1.1",
     "@modelcontextprotocol/sdk": "^1.17.0"
   }
 }

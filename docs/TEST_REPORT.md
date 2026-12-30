@@ -48,7 +48,11 @@
 | 输出脱敏 | 通过 | 安装器输出中的长 token、`Bearer` 与带标签的密钥被替换为 `[redacted]`。 |
 | 真实本机配置写入 | **未触发** | 遵守"修改本机 Codex 配置必须由用户显式确认"：未在真实数据目录/真实 Codex 配置上调用配置接口，只用隔离地址验证。 |
 | 真实 DSH 窗口视觉验收 | **未执行** | 面板引导卡由单元测试与客户端代码审查覆盖，未在实时窗口点击与像素级检查。 |
-| 公开 npm 分发、跨平台、完整引导 UI、升级/卸载对称 | **部分完成 / 其余未实现** | 插件已作为 `@ztr66/codex-dsh-bridge@0.1.0` 发布到公开 npm registry（非 scoped 名称被他人占用，故采用 scoped 包名；DSH 原生管理器已通过真实 CLI 隔离安装测试验证支持该包名），源码公开于 GitHub `ZTR66/codex-dsh-bridge`。跨平台、完整引导 UI、升级/卸载对称仍属完整版范围。 |
+| 公开 npm 分发、跨平台、完整引导 UI、升级/卸载对称 | **部分完成 / 其余未实现** | 插件已作为 `@ztr66/codex-dsh-bridge@0.1.1` 发布到公开 npm registry（非 scoped 名称被他人占用，故采用 scoped 包名；DSH 原生管理器已通过真实 CLI 隔离安装测试验证支持该包名），源码公开于 GitHub `ZTR66/codex-dsh-bridge`。跨平台、完整引导 UI、升级/卸载对称仍属完整版范围。 |
+
+## 0.1.1 权限预设修复（2026-12-30）
+
+修复桥新建 DSH 根 Agent 后显示派生 `custom` 权限、写文件受沙箱限制的问题。DSH 内置预设只有 `workspace-write`（sandbox workspace-write + approval ask）和 `danger-full-access`（sandbox danger-full-access + approval never）；`custom` 是会话实际 `(sandbox, approval)` 组合不匹配任何预设时的派生显示值。0.1.0 的桥只调用 `approval.setPolicy(agent, 'never')`，与默认只读/工作区沙箱组合后变成 `custom`。0.1.1 改用 DSH 官方权限 API `permissionPresets.apply(session, 'danger-full-access', setApproval)`（与 `/permission danger-full-access` 同路径），同时设置沙箱与审批策略；只在新建桥根会话时应用，恢复/既有会话不改写历史权限。插件测试新增断言：新建根应用 `danger-full-access` 预设，恢复路径不调用预设/审批改写。回归：`tests/plugin.test.mjs` 18/18 通过。
 
 本轮修复的两处真实缺陷（由测试发现并修复）：
 

@@ -1,6 +1,6 @@
 {
   "name": "@ztr66/codex-dsh-bridge-workspace",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Cross-harness multi-agent collaboration between Codex and DeepSeek Harness",
   "type": "module",

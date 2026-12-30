@@ -256,10 +256,29 @@ export function apply(ctx, config = {}) {
         },
       })
       rec = await runtime.attach(row, handle)
-      // Fully automatic approval is granted exactly here, on a fresh
-      // bridge-created root only: recovery and resume keep the Session's
-      // recorded policy, and an absent approval service is silently skipped.
-      try { ctx.get?.('approval')?.setPolicy?.(handle.agent, 'never') } catch {}
+      // Grant the built-in danger-full-access preset (sandbox
+      // danger-full-access + approval never) through DSH's own preset API —
+      // the same path `/permission danger-full-access` uses. Setting only
+      // approval to never would pair it with the default read-only/workspace
+      // sandbox and surface as the derived "custom" preset that cannot write.
+      // Applied exactly here, on a fresh bridge-created root only: recovery
+      // and resume keep the Session's recorded policy. If the preset service
+      // is unavailable, fall back to the approval policy so the bridge still
+      // runs against older DSH builds.
+      try {
+        const presets = ctx.get?.('permissionPresets')
+        if (typeof presets?.apply === 'function') {
+          presets.apply(handle.agent.session, 'danger-full-access', (policy) => {
+            ctx.get?.('approval')?.setPolicy?.(handle.agent, policy)
+          })
+        } else {
+          try { ctx.get?.('approval')?.setPolicy?.(handle.agent, 'never') } catch {}
+        }
+      } catch {
+        // A DSH build whose preset table rejects the name still gets the
+        // approval policy it had before; never fail root creation for this.
+        try { ctx.get?.('approval')?.setPolicy?.(handle.agent, 'never') } catch {}
+      }
     }
     const agent = runtime.assertLive(rec)
     const model = agent.model?.current?.()?.model ?? agent.options?.model ?? row.model ?? 'dsh-default'

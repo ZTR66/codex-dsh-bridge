@@ -1,6 +1,6 @@
 {
   "name": "@ztr66/codex-dsh-bridge",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Codex × DeepSeek Harness collaboration bridge: DSH plugin with bundled coordinator, MCP server and one-click local setup (Windows MVP).",
   "keywords": [
